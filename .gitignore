@@ -1,0 +1,14 @@
+# Runtime reports (samples/ holds a sanitized example)
+Logs/
+*.log
+
+# Credentials / secrets
+*.cred
+*.xml.secure
+*.pfx
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
