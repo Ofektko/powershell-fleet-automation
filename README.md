@@ -1,12 +1,15 @@
 # PowerShell Fleet Automation
 
+[![PSScriptAnalyzer](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml/badge.svg)](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
 ![Windows Server](https://img.shields.io/badge/Windows_Server-2019-0078D6?logo=windows&logoColor=white)
 ![Active Directory](https://img.shields.io/badge/Active_Directory-0078D4?logo=microsoft&logoColor=white)
 
-Agentless health auditing and self-healing for a Windows Server fleet, built on **PowerShell remoting (WinRM)**.
+Agentless health auditing and on-demand remediation for Windows servers, built on **PowerShell remoting (WinRM)**.
 Servers are discovered **dynamically from Active Directory**, so adding a server to the OU is all it takes to
 bring it under management - no server lists to maintain.
+
+Tested in a two-server Hyper-V lab; the fan-out design is the same for a larger OU.
 
 ---
 
@@ -66,7 +69,8 @@ Built-in help: `Get-Help .\scripts\Get-FleetComplianceAudit.ps1 -Full`
 
 ## Sample output
 
-Lab run against the domain controller and a member server ([raw CSV](samples/FleetAudit_lab-run.csv)):
+Lab run against the domain controller and a member server ([raw CSV](samples/FleetAudit_lab-run.csv)). It predates the
+`ClockSkewSec` column, which was added because of what this run showed:
 
 | ComputerName | UptimeDays | FreePercentC | RAM_UsagePct | PendingReboot | RebootTriggers | StoppedServices |
 |---|---|---|---|---|---|---|
@@ -88,7 +92,7 @@ Lab run against the domain controller and a member server ([raw CSV](samples/Fle
 | `DC01` | Windows Server 2019 - AD DS, DNS, DHCP; admin host for the scripts |
 | `SERVER1` | Member server in `OU=Servers` |
 
-Hyper-V, Generation-2 VMs. See also: [ad-hyperv-enterprise-lab](https://github.com/ofektko/ad-hyperv-enterprise-lab).
+See also: [ad-hyperv-enterprise-lab](https://github.com/ofektko/ad-hyperv-enterprise-lab).
 
 ## Roadmap
 - Scheduled run via Task Scheduler with a gMSA

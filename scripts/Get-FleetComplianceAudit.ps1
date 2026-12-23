@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Read-only health and patch-compliance audit of Windows servers discovered from Active Directory.
+    Read-only health and pending-reboot audit of Windows servers discovered from Active Directory.
 
 .DESCRIPTION
     1. Discovers enabled computer objects in a target OU (dynamic - no hard-coded server list).
@@ -48,7 +48,7 @@ $Timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
 $LogFile   = Join-Path $LogDirectory "FleetAudit_$Timestamp.csv"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "   Enterprise Fleet Health & Patch Compliance Audit"         -ForegroundColor Cyan
+Write-Host "   Fleet Health & Pending-Reboot Audit"                      -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # --- 2. Dynamic discovery from AD -------------------------------------------
