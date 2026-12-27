@@ -7,7 +7,7 @@
     2. Filters out hosts that are not reachable over WinRM.
     3. Runs the audit in parallel on all hosts with Invoke-Command (WinRM fan-out).
     4. Collects: uptime, free disk on C:, RAM usage, pending-reboot state (and which trigger),
-       stopped critical services, and clock skew against the auditing host.
+       stopped or missing critical services, and clock skew against the auditing host.
     5. Prints a summary table and exports a timestamped CSV report.
 
     The script changes nothing on the target servers.
@@ -19,7 +19,7 @@
     Folder for the CSV reports. Created if missing.
 
 .PARAMETER CriticalServices
-    Service names that must be running.
+    Service names that must be running. A name that is not installed on a server is reported as "(Not Found)".
 
 .PARAMETER IncludeLocalHost
     Also audit the machine running the script (e.g. the domain controller).
@@ -108,9 +108,12 @@ $AuditBlock = {
     $DiskC       = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
     $FreePercent = [math]::Round(($DiskC.FreeSpace / $DiskC.Size) * 100, 1)
 
-    # c. Critical services
-    $Stopped = (Get-Service -Name $ServicesList -ErrorAction SilentlyContinue |
-        Where-Object { $_.Status -ne "Running" }).Name
+    # c. Critical services - a service that is not installed is reported too, never skipped in silence
+    $Stopped = foreach ($Svc in $ServicesList) {
+        $ServiceObj = Get-Service -Name $Svc -ErrorAction SilentlyContinue
+        if (-not $ServiceObj) { "$Svc (Not Found)" }
+        else { $ServiceObj | Where-Object { $_.Status -ne "Running" } | ForEach-Object { $_.Name } }
+    }
 
     [PSCustomObject]@{
         ComputerName    = $env:COMPUTERNAME

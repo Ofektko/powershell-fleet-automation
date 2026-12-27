@@ -105,8 +105,8 @@ $ActionBlock = {
     $Report.FreePercentC  = $FreePct
 
     if ($FreePct -lt $Threshold) {
-        $Old = Get-ChildItem -Path "C:\Windows\Temp" -Recurse -Force -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-3) }
+        $Old = @(Get-ChildItem -Path "C:\Windows\Temp" -Recurse -Force -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-3) })
         $SizeMB = [math]::Round((($Old | Measure-Object Length -Sum).Sum) / 1MB, 1)
 
         if ($DryRun) {

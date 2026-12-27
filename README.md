@@ -1,6 +1,7 @@
 # PowerShell Fleet Automation
 
 [![PSScriptAnalyzer](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml/badge.svg)](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml)
+[![Tests](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/tests.yml)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
 ![Windows Server](https://img.shields.io/badge/Windows_Server-2019-0078D6?logo=windows&logoColor=white)
 ![Active Directory](https://img.shields.io/badge/Active_Directory-0078D4?logo=microsoft&logoColor=white)
@@ -32,7 +33,7 @@ flowchart LR
 
 | Script | Type | What it does |
 |---|---|---|
-| [`Get-FleetComplianceAudit.ps1`](scripts/Get-FleetComplianceAudit.ps1) | Read-only | Uptime, free disk, RAM usage, **pending reboot** (CBS / Windows Update / file-rename), stopped critical services, **clock skew** - exported to a timestamped CSV |
+| [`Get-FleetComplianceAudit.ps1`](scripts/Get-FleetComplianceAudit.ps1) | Read-only | Uptime, free disk, RAM usage, **pending reboot** (CBS / Windows Update / file-rename), stopped or **missing** critical services, **clock skew** - exported to a timestamped CSV |
 | [`Invoke-FleetRemediation.ps1`](scripts/Invoke-FleetRemediation.ps1) | Changes state | Cleans `C:\Windows\Temp` when free space drops below a threshold, restarts stopped critical services and **verifies** they came up. Supports `-WhatIf` |
 
 ### Design decisions
@@ -67,6 +68,21 @@ Built-in help: `Get-Help .\scripts\Get-FleetComplianceAudit.ps1 -Full`
 
 ---
 
+## Tests
+
+14 [Pester](https://pester.dev) tests run on every push, on Windows PowerShell 5.1 and on PowerShell 7.
+Active Directory, WinRM and the servers are simulated, so no lab is needed. With Pester 5 installed:
+
+```powershell
+Invoke-Pester ./tests
+```
+
+They check the promises that matter most: `-WhatIf` starts no service and deletes no file, only files older than
+3 days are removed, and a critical service that is **not installed** is reported. The audit used to skip such a
+service in silence and show `None`, as if everything was fine.
+
+---
+
 ## Sample output
 
 Lab run against the domain controller and a member server ([raw CSV](samples/FleetAudit_lab-run.csv)). It predates the
@@ -97,8 +113,7 @@ See also: [ad-hyperv-enterprise-lab](https://github.com/ofektko/ad-hyperv-enterp
 ## Roadmap
 - Scheduled run via Task Scheduler with a gMSA
 - HTML report and e-mail alerting on threshold breaches
-- Pester tests for the report logic
 
 ---
 
-**Author:** Ofek Cohen - System Administrator | Windows Infrastructure & Endpoint Management
+**Author:** [Ofek Cohen](https://github.com/Ofektko) - IT Team Lead | Windows infrastructure, identity and endpoint management
