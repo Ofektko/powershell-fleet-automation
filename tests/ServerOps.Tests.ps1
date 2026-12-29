@@ -40,4 +40,31 @@ Describe 'ServerOps' {
         Restart-OpsServer -ComputerName WEB01, WEB02 -WhatIf
         Should -Invoke -ModuleName ServerOps Restart-Computer -Times 0 -Exactly
     }
+
+    Context 'after a restart' {
+        BeforeEach {
+            Mock -ModuleName ServerOps Restart-Computer { }
+            Mock -ModuleName ServerOps Start-Sleep { }
+            $global:OpsChecks = 0
+        }
+        AfterAll { Remove-Variable OpsChecks -Scope Global -ErrorAction SilentlyContinue }
+
+        It 'waits for a service that starts late, instead of raising a false alarm' {
+            Mock -ModuleName ServerOps Get-OpsServiceIssue {
+                $global:OpsChecks++
+                if ($global:OpsChecks -eq 2) { [PSCustomObject]@{ Service = 'MSDTC' } }     # 1 = before the restart
+            }
+            (Restart-OpsServer -ComputerName WEB02 -Confirm:$false).Result | Should -Be 'Healthy'
+            $global:OpsChecks | Should -Be 3
+        }
+
+        It 'stops before the next server when a service stays down' {
+            Mock -ModuleName ServerOps Get-OpsServiceIssue {
+                $global:OpsChecks++
+                if ($global:OpsChecks -gt 1) { [PSCustomObject]@{ Service = 'W3SVC' } }
+            }
+            { Restart-OpsServer -ComputerName WEB01, WEB02 -SettleMinutes 0 -Confirm:$false } | Should -Throw '*W3SVC*'
+            Should -Invoke -ModuleName ServerOps Restart-Computer -Times 1 -Exactly
+        }
+    }
 }
