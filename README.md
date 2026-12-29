@@ -61,7 +61,7 @@ every server in the OU, and a server that does not answer becomes a warning inst
 | No internet: is it DNS or the way out? | `Test-OpsInternet` | Tested |
 | Which certificates expire soon? | `Get-OpsCertificateExpiry` | Ran, nothing to report |
 | Where does a user keep getting locked out? | `Get-OpsLockoutSource` | Ran, nothing to report |
-| Restart servers one at a time, and stop if one is unhealthy | `Restart-OpsServer` | **Not tested** |
+| Restart servers one at a time, and stop if one is unhealthy | `Restart-OpsServer` | Tested |
 
 **Tested** means it returned real data from the lab servers. **Ran, nothing to report** means it finished without an error,
 but the lab had no such case yet, so the result itself is not proven. Only `Restart-OpsServer` changes anything, and it asks first.
@@ -116,7 +116,7 @@ Invoke-Pester ./tests
 They check the promises that matter most: `-WhatIf` starts no service and deletes no file, only files older than
 3 days are removed, and a critical service that is **not installed** is reported. The audit used to skip such a
 service in silence and show `None`, as if everything was fine. For ServerOps they check that every tool is exported and
-documented, and that `Restart-OpsServer -WhatIf` restarts nothing.
+documented, that `Restart-OpsServer -WhatIf` restarts nothing, and that it stops before the next server when one is unhealthy.
 
 ---
 
@@ -138,6 +138,8 @@ Lab run from `MGMT01` against all five servers ([raw CSV](samples/FleetAudit_fiv
 - All five servers miss the **December 2026 security update** (`Get-OpsPendingUpdate`).
 - `Get-OpsEventSummary` showed an unexpected shutdown on two servers at the same second. The Hyper-V host's own log confirmed
   that the **host** had gone down, so the servers were not the cause.
+- The first `Restart-OpsServer` run called a healthy server broken: it checked after 60 seconds, before the
+  **delayed-start services** were up. It now checks again for up to 5 minutes, and the second run ended as `Healthy`.
 
 **An earlier run changed the design.** Two machines, `DC01` and a Windows 11 test machine named `SERVER1`, reported timestamps
 10 hours apart ([raw CSV](samples/FleetAudit_lab-run.csv)). Each one stamped its own *local* time, so a wrong time zone and a real
