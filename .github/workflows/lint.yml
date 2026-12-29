@@ -15,7 +15,8 @@ jobs:
         shell: pwsh
         run: |
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
-          $results = Invoke-ScriptAnalyzer -Path ./scripts -Recurse -Severity Error, Warning `
-            -ExcludeRule PSAvoidUsingWriteHost
+          $results = './scripts', './ServerOps' | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost
+          }
           $results | Format-Table -AutoSize
           if ($results | Where-Object Severity -eq 'Error') { exit 1 }
