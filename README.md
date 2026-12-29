@@ -3,14 +3,15 @@
 [![PSScriptAnalyzer](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml/badge.svg)](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/lint.yml)
 [![Tests](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/Ofektko/powershell-fleet-automation/actions/workflows/tests.yml)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
-![Windows Server](https://img.shields.io/badge/Windows_Server-2019-0078D6?logo=windows&logoColor=white)
+![Windows Server](https://img.shields.io/badge/Windows_Server-2019%20%7C%202025-0078D6?logo=windows&logoColor=white)
 ![Active Directory](https://img.shields.io/badge/Active_Directory-0078D4?logo=microsoft&logoColor=white)
 
-Agentless health auditing and on-demand remediation for Windows servers, built on **PowerShell remoting (WinRM)**.
+Agentless health auditing, on-demand remediation and a day-to-day toolkit for Windows servers, built on
+**PowerShell remoting (WinRM)**.
 Servers are discovered **dynamically from Active Directory**, so adding a server to the OU is all it takes to
 bring it under management - no server lists to maintain.
 
-Tested in a two-server Hyper-V lab; the fan-out design is the same for a larger OU.
+Run against five Windows Server 2025 servers in a Hyper-V lab; the fan-out design is the same for a larger OU.
 
 ---
 
@@ -36,7 +37,36 @@ flowchart LR
 | [`Get-FleetComplianceAudit.ps1`](scripts/Get-FleetComplianceAudit.ps1) | Read-only | Uptime, free disk, RAM usage, **pending reboot** (CBS / Windows Update / file-rename), stopped or **missing** critical services, **clock skew** - exported to a timestamped CSV |
 | [`Invoke-FleetRemediation.ps1`](scripts/Invoke-FleetRemediation.ps1) | Changes state | Cleans `C:\Windows\Temp` when free space drops below a threshold, restarts stopped critical services and **verifies** they came up. Supports `-WhatIf` |
 
-### Design decisions
+## ServerOps toolkit
+
+[`ServerOps`](ServerOps) is a PowerShell module with one small tool for each everyday question. By default a tool checks
+every server in the OU, and a server that does not answer becomes a warning instead of stopping the others.
+
+| The question | Tool | Lab status |
+|---|---|---|
+| Which tool do I need? | `Get-OpsTool` | Tested |
+| Which servers do we manage? | `Get-OpsServer` | Tested |
+| What do we have: version, memory, last boot, last patch, roles? | `Get-OpsInventory` | Tested |
+| What is the address, gateway and DNS of every server? | `Get-OpsNetwork` | Tested |
+| Is every server activated, and for how long? | `Get-OpsActivation` | Tested |
+| How much disk space is left? | `Get-OpsDiskUsage` | Tested |
+| Which files fill the disk? | `Find-OpsLargeFile` | Tested |
+| Which services should run but do not? | `Get-OpsServiceIssue` | Tested |
+| Which errors repeat? | `Get-OpsEventSummary` | Tested |
+| Which updates are missing? | `Get-OpsPendingUpdate` | Tested |
+| Who is a local administrator? | `Get-OpsLocalAdmin` | Tested |
+| Which folders are shared? | `Get-OpsShare` | Tested |
+| Which computer accounts are no longer used? | `Get-OpsStaleComputer` | Tested |
+| No answer: is it the name, the network or one service? | `Test-OpsPort` | Tested |
+| No internet: is it DNS or the way out? | `Test-OpsInternet` | Tested |
+| Which certificates expire soon? | `Get-OpsCertificateExpiry` | Ran, nothing to report |
+| Where does a user keep getting locked out? | `Get-OpsLockoutSource` | Ran, nothing to report |
+| Restart servers one at a time, and stop if one is unhealthy | `Restart-OpsServer` | Tested |
+
+**Tested** means it returned real data from the lab servers. **Ran, nothing to report** means it finished without an error,
+but the lab had no such case yet, so the result itself is not proven. Only `Restart-OpsServer` changes anything, and it asks first.
+
+## Design decisions
 - **Dynamic discovery** - targets come from an AD OU, not a hard-coded list.
 - **WinRM reachability check** (`Test-WSMan`) instead of ping - ICMP is often blocked by the firewall even when remoting works.
 - **Parallel execution** - one `Invoke-Command` call fans out to all hosts (`-ThrottleLimit 32`) instead of a serial loop.
@@ -57,6 +87,12 @@ flowchart LR
 
 # Remediate, cleaning temp files when free space is below 20%
 .\scripts\Invoke-FleetRemediation.ps1 -DiskThresholdPercent 20
+
+# The toolkit: list the tools, ask all servers, or ask one
+Import-Module .\ServerOps
+Get-OpsTool
+Get-OpsDiskUsage
+Get-OpsDiskUsage -ComputerName SRV01
 ```
 
 Built-in help: `Get-Help .\scripts\Get-FleetComplianceAudit.ps1 -Full`
@@ -70,7 +106,7 @@ Built-in help: `Get-Help .\scripts\Get-FleetComplianceAudit.ps1 -Full`
 
 ## Tests
 
-14 [Pester](https://pester.dev) tests run on every push, on Windows PowerShell 5.1 and on PowerShell 7.
+[Pester](https://pester.dev) tests run on every pull request and every push to `main`, on Windows PowerShell 5.1 and on PowerShell 7.
 Active Directory, WinRM and the servers are simulated, so no lab is needed. With Pester 5 installed:
 
 ```powershell
@@ -79,25 +115,36 @@ Invoke-Pester ./tests
 
 They check the promises that matter most: `-WhatIf` starts no service and deletes no file, only files older than
 3 days are removed, and a critical service that is **not installed** is reported. The audit used to skip such a
-service in silence and show `None`, as if everything was fine.
+service in silence and show `None`, as if everything was fine. For ServerOps they check that every tool is exported and
+documented, that `Restart-OpsServer -WhatIf` restarts nothing, and that it stops before the next server when one is unhealthy.
 
 ---
 
 ## Sample output
 
-Lab run against the domain controller and a member server ([raw CSV](samples/FleetAudit_lab-run.csv)). It predates the
-`ClockSkewSec` column, which was added because of what this run showed:
+Lab run from `MGMT01` against all five servers ([raw CSV](samples/FleetAudit_five-servers.csv)):
 
-| ComputerName | UptimeDays | FreePercentC | RAM_UsagePct | PendingReboot | RebootTriggers | StoppedServices |
-|---|---|---|---|---|---|---|
-| DC01 | 0 | 17.2 | 34.1 | True | FileRename | None |
-| SERVER1 | 0 | 85.6 | 26.2 | False | None | None |
+| ComputerName | UptimeDays | FreePercentC | RAM_UsagePct | PendingReboot | RebootTriggers | StoppedServices | ClockSkewSec |
+|---|---|---|---|---|---|---|---|
+| MGMT01 | 1.4 | 59.1 | 79.2 | True | FileRename | None | -1 |
+| WEB02 | 0.5 | 78.8 | 83.5 | False | None | None | 0 |
+| SRV01 | 1.4 | 58.7 | 81.6 | False | None | None | 0 |
+| WEB01 | 1.4 | 78.8 | 84.8 | False | None | None | 0 |
+| SRV02 | 1.4 | 78.8 | 84.3 | False | None | None | 0 |
 
-**Findings from this run**
-- `DC01` had a **pending reboot** caused by queued file-rename operations, and only 17% free space on C: - close to the remediation threshold.
-- The two hosts reported timestamps **10 hours apart**. Each host stamped its own *local* time, so a
-  time-zone mismatch on the new VM and a real clock problem looked the same. The audit now records time in **UTC** and computes real
-  **clock skew** against the auditing host - the number that matters for Kerberos (fails above 5 minutes).
+**Findings from the audit and the toolkit**
+- `MGMT01` has a **pending reboot** caused by queued file-rename operations.
+- RAM use looks high because Hyper-V Dynamic Memory gives each server only about what it needs.
+- All five servers miss the **December 2026 security update** (`Get-OpsPendingUpdate`).
+- `Get-OpsEventSummary` showed an unexpected shutdown on two servers at the same second. The Hyper-V host's own log confirmed
+  that the **host** had gone down, so the servers were not the cause.
+- The first `Restart-OpsServer` run called a healthy server broken: it checked after 60 seconds, before the
+  **delayed-start services** were up. It now checks again for up to 5 minutes, and the second run ended as `Healthy`.
+
+**An earlier run changed the design.** Two machines, `DC01` and a Windows 11 test machine named `SERVER1`, reported timestamps
+10 hours apart ([raw CSV](samples/FleetAudit_lab-run.csv)). Each one stamped its own *local* time, so a wrong time zone and a real
+clock problem looked the same. The audit now records **UTC** and computes real **clock skew**, the number that matters for
+Kerberos (sign-in fails above 5 minutes).
 
 ---
 
@@ -105,8 +152,12 @@ Lab run against the domain controller and a member server ([raw CSV](samples/Fle
 
 | Host | Role |
 |---|---|
-| `DC01` | Windows Server 2019 - AD DS, DNS, DHCP; admin host for the scripts |
-| `SERVER1` | Member server in `OU=Servers` |
+| `DC01` | Windows Server 2019 - AD DS, DNS, DHCP |
+| `MGMT01` | Windows Server 2025 - management server; the scripts and the toolkit run from here |
+| `SRV01` | Windows Server 2025 |
+| `SRV02`, `WEB01`, `WEB02` | Windows Server 2025, Server Core (no desktop) |
+
+The five Windows Server 2025 machines are in `OU=Servers`. They have no roles yet; file and web services come next.
 
 See also: [ad-hyperv-enterprise-lab](https://github.com/ofektko/ad-hyperv-enterprise-lab).
 

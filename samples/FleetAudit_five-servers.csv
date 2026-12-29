@@ -1,0 +1,6 @@
+"ComputerName","UptimeDays","FreePercentC","RAM_UsagePct","PendingReboot","RebootTriggers","StoppedServices","ClockSkewSec","AuditTimestamp"
+"MGMT01","1.4","59.1","79.2","True","FileRename","None","-1","20261229_234308"
+"WEB02","0.5","78.8","83.5","False","None","None","0","20261229_234308"
+"SRV01","1.4","58.7","81.6","False","None","None","0","20261229_234308"
+"WEB01","1.4","78.8","84.8","False","None","None","0","20261229_234308"
+"SRV02","1.4","78.8","84.3","False","None","None","0","20261229_234308"
