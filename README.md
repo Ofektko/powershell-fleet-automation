@@ -11,7 +11,8 @@ Agentless health auditing, on-demand remediation and a day-to-day toolkit for Wi
 Servers are discovered **dynamically from Active Directory**, so adding a server to the OU is all it takes to
 bring it under management - no server lists to maintain.
 
-Run against five Windows Server 2025 servers in a Hyper-V lab; the fan-out design is the same for a larger OU.
+Run against five Windows Server 2025 servers and two Windows 10/11 clients in a Hyper-V lab; the fan-out design is the
+same for a larger OU.
 
 ---
 
@@ -82,6 +83,9 @@ but the lab had no such case yet, so the result itself is not proven. Only `Rest
 # Read-only audit of the Servers OU plus the machine running the script
 .\scripts\Get-FleetComplianceAudit.ps1 -SearchBase "OU=Servers,DC=lab,DC=local" -IncludeLocalHost
 
+# The same audit for the Windows 10/11 clients
+.\scripts\Get-FleetComplianceAudit.ps1 -SearchBase "OU=Workstations,DC=lab,DC=local"
+
 # Dry run - show what would be remediated (servers OU + this host)
 .\scripts\Invoke-FleetRemediation.ps1 -IncludeLocalHost -WhatIf
 
@@ -141,10 +145,34 @@ Lab run from `MGMT01` against all five servers ([raw CSV](samples/FleetAudit_fiv
 - The first `Restart-OpsServer` run called a healthy server broken: it checked after 60 seconds, before the
   **delayed-start services** were up. It now checks again for up to 5 minutes, and the second run ended as `Healthy`.
 
-**An earlier run changed the design.** Two machines, `DC01` and a Windows 11 test machine named `SERVER1`, reported timestamps
+**An earlier run changed the design.** Two machines, `DC01` and a Windows 10 client named `SERVER1`, reported timestamps
 10 hours apart ([raw CSV](samples/FleetAudit_lab-run.csv)). Each one stamped its own *local* time, so a wrong time zone and a real
 clock problem looked the same. The audit now records **UTC** and computes real **clock skew**, the number that matters for
 Kerberos (sign-in fails above 5 minutes).
+
+---
+
+## Managing Windows 10 and 11 clients
+
+Windows Server has remote management on by default. Windows 10 and 11 do not, so one Group Policy, linked to
+`OU=Workstations`, turns it on for every client:
+
+| Setting | Value | Why |
+|---|---|---|
+| WinRM service | Automatic | It is running after every restart |
+| Allow remote server management through WinRM | Enabled | The service listens for requests |
+| Inbound firewall rule for port 5985 | Domain profile, only from `MGMT01` | No other machine can use it, and it stays closed on public networks |
+
+**Checked before and after**
+
+| Test | Before | After |
+|---|---|---|
+| `MGMT01` to `SERVER6` (Windows 10 Pro), port 5985 | Closed | **Open** |
+| `MGMT01` to `SERVER8` (Windows 11 Pro), port 5985 | Closed | **Open** |
+| `SRV01` to `SERVER6`, port 5985 | Not tested | **Blocked**, as intended |
+
+The audit then found six computers in the OU. It returned results for the two that were on, with no pending reboot and no
+stopped service, and named the other four in warnings instead of leaving them out in silence.
 
 ---
 
@@ -156,6 +184,7 @@ Kerberos (sign-in fails above 5 minutes).
 | `MGMT01` | Windows Server 2025 - management server; the scripts and the toolkit run from here |
 | `SRV01` | Windows Server 2025 |
 | `SRV02`, `WEB01`, `WEB02` | Windows Server 2025, Server Core (no desktop) |
+| `SERVER6`, `SERVER8` | Windows 10 Pro and Windows 11 Pro - managed clients |
 
 The five Windows Server 2025 machines are in `OU=Servers`. They have no roles yet; file and web services come next.
 
