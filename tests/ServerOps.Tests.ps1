@@ -37,7 +37,13 @@ Describe 'ServerOps' {
 
     It 'shows both permission layers of a share and marks a folder that is open to everyone' {
         $Folder = (New-Item "$TestDrive/HR" -ItemType Directory).FullName
-        icacls $Folder /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-1-0:(OI)(CI)M' | Out-Null
+        $Acl = New-Object System.Security.AccessControl.DirectorySecurity
+        $Acl.SetAccessRuleProtection($true, $false)
+        foreach ($Entry in @(@('S-1-5-32-544', 'FullControl'), @('S-1-1-0', 'Modify'))) {
+            $Sid = New-Object System.Security.Principal.SecurityIdentifier $Entry[0]
+            $Acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule $Sid, $Entry[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+        }
+        Set-Acl -LiteralPath $Folder -AclObject $Acl
         # Runs the remote block here, against a real folder and a simulated share.
         Mock -ModuleName ServerOps Invoke-Command { & $ScriptBlock }
         Mock -ModuleName ServerOps Get-SmbShare { [PSCustomObject]@{ Name = 'HR'; Path = $Folder } }
@@ -46,7 +52,8 @@ Describe 'ServerOps' {
         }
         $Result = Get-OpsShareAccess -ComputerName SRV01
         ($Result | Where-Object Layer -eq 'Share').Access | Should -Be 'Change'
-        @($Result | Where-Object Layer -eq 'NTFS').Count | Should -Be 2
+        ($Result | Where-Object Layer -eq 'NTFS' | ForEach-Object { "$($_.Who)=$($_.Access)" } | Sort-Object) -join '; ' |
+            Should -Be 'BUILTIN\Administrators=FullControl; Everyone=Modify'
         ($Result | Where-Object Note).Access | Should -Be 'Modify'
     }
 
