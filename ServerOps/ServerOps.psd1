@@ -7,7 +7,7 @@
     PowerShellVersion = '5.1'
     FunctionsToExport = @('Get-OpsServer', 'Get-OpsInventory', 'Get-OpsDiskUsage', 'Find-OpsLargeFile', 'Get-OpsServiceIssue',
         'Get-OpsEventSummary', 'Get-OpsPendingUpdate', 'Get-OpsLocalAdmin', 'Get-OpsCertificateExpiry',
-        'Get-OpsLockoutSource', 'Get-OpsStaleComputer', 'Test-OpsPort', 'Restart-OpsServer', 'Get-OpsShare',
+        'Get-OpsLockoutSource', 'Get-OpsStaleComputer', 'Test-OpsPort', 'Restart-OpsServer', 'Get-OpsShare', 'Get-OpsShareAccess',
         'Get-OpsNetwork', 'Test-OpsInternet', 'Get-OpsActivation', 'Get-OpsTool')
     CmdletsToExport   = @()
     VariablesToExport = @()

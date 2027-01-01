@@ -57,6 +57,7 @@ every server in the OU, and a server that does not answer becomes a warning inst
 | Which updates are missing? | `Get-OpsPendingUpdate` | Tested |
 | Who is a local administrator? | `Get-OpsLocalAdmin` | Tested |
 | Which folders are shared? | `Get-OpsShare` | Tested |
+| Who can open each shared folder? | `Get-OpsShareAccess` | Tested |
 | Which computer accounts are no longer used? | `Get-OpsStaleComputer` | Tested |
 | No answer: is it the name, the network or one service? | `Test-OpsPort` | Tested |
 | No internet: is it DNS or the way out? | `Test-OpsInternet` | Tested |
@@ -176,17 +177,69 @@ stopped service, and named the other four in warnings instead of leaving them ou
 
 ---
 
+## File server with role-based access
+
+`SRV01` holds a folder for each of two departments. Access follows **AGDLP**: a user goes into a global group by department,
+that group goes into a domain local group by resource, and only the domain local group gets the permission.
+
+```mermaid
+flowchart LR
+    U[dkatz] --> G[GG_HR<br/>who] --> D[DL_HR_Modify<br/>what it opens] -->|Modify| F[HR folder on SRV01]
+```
+
+The built-in `Users` group was removed from both folders, because every domain user is in it. `Get-OpsShareAccess` shows the
+result for the HR share:
+
+| Share | Layer | Who | Access |
+|---|---|---|---|
+| HR | Share | Authenticated Users | Change |
+| HR | NTFS | CREATOR OWNER, SYSTEM, Administrators | Full control |
+| HR | NTFS | `DL_HR_Modify` | Modify |
+
+**Tested by signing in as a user of each department:** each one opened only the folder of their own department. With the share
+permission lowered to Read, the HR user could no longer create a file although NTFS still allowed Modify: over the network, the
+stricter of the two wins.
+
+## Web servers
+
+IIS was installed on `WEB01` and `WEB02` from `MGMT01` with one remote command. In an outage exercise the web service on
+`WEB01` was stopped: `Test-OpsPort` showed port 80 closed on that server only, and `Get-OpsServiceIssue` named the stopped
+service with exit code 0, meaning it was stopped and did not crash.
+
+## Security baseline
+
+Microsoft's Windows Server 2025 member server baseline was applied to `WEB01` only, with the **OSConfig** module and a Hyper-V
+checkpoint as the way back. `WEB02` stays unchanged for comparison.
+
+| Baseline settings on `WEB01` | Before | After |
+|---|---|---|
+| Compliant | 104 (30%) | **335 (98%)** |
+| Not compliant | 239 | **8** |
+
+After the restart the website still opened and `WEB01` was still managed from `MGMT01`.
+
+**The 8 that remain were reviewed, not forced:**
+
+| Settings | Finding | Decision |
+|---|---|---|
+| Account lockout, minimum password length, forced sign-out | The lab domain still had the default policy (no lockout, 7 characters), and domain account rules win over local ones | Fix in the domain policy (next step) |
+| Names of the Administrator and Guest accounts | The baseline asks for other names and leaves the choice to the administrator | Open |
+| Three user rights | Held by `IIS APPPOOL\DefaultAppPool`, the account that runs the website | Keep as a documented exception |
+
+---
+
 ## Lab environment
 
 | Host | Role |
 |---|---|
 | `DC01` | Windows Server 2019 - AD DS, DNS, DHCP |
 | `MGMT01` | Windows Server 2025 - management server; the scripts and the toolkit run from here |
-| `SRV01` | Windows Server 2025 |
-| `SRV02`, `WEB01`, `WEB02` | Windows Server 2025, Server Core (no desktop) |
+| `SRV01` | Windows Server 2025 - file server |
+| `WEB01`, `WEB02` | Windows Server 2025, Server Core (no desktop) - IIS web servers |
+| `SRV02` | Windows Server 2025, Server Core - no role yet |
 | `SERVER6`, `SERVER8` | Windows 10 Pro and Windows 11 Pro - managed clients |
 
-The five Windows Server 2025 machines are in `OU=Servers`. They have no roles yet; file and web services come next.
+The five Windows Server 2025 machines are in `OU=Servers`. The sample audit above ran before the roles were added.
 
 See also: [ad-hyperv-enterprise-lab](https://github.com/ofektko/ad-hyperv-enterprise-lab).
 
