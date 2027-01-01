@@ -206,6 +206,18 @@ IIS was installed on `WEB01` and `WEB02` from `MGMT01` with one remote command. 
 `WEB01` was stopped: `Test-OpsPort` showed port 80 closed on that server only, and `Get-OpsServiceIssue` named the stopped
 service with exit code 0, meaning it was stopped and did not crash.
 
+## Security baseline
+
+Microsoft's Windows Server 2025 member server baseline was applied to `WEB01` only, with the **OSConfig** module and a Hyper-V
+checkpoint as the way back. `WEB02` stays unchanged for comparison.
+
+| Baseline settings on `WEB01` | Before | After |
+|---|---|---|
+| Compliant | 104 (30%) | **335 (98%)** |
+| Not compliant | 239 | **8** |
+
+After the restart the website still opened and `WEB01` was still managed from `MGMT01`.
+
 ---
 
 ## Lab environment
