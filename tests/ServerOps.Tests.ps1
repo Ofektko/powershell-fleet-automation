@@ -35,6 +35,21 @@ Describe 'ServerOps' {
         (Get-OpsDiskUsage -ComputerName SRV01, SRV02 -BelowPercent 20).Server | Should -Be 'SRV01'
     }
 
+    It 'shows both permission layers of a share and marks a folder that is open to everyone' {
+        $Folder = (New-Item "$TestDrive/HR" -ItemType Directory).FullName
+        icacls $Folder /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-1-0:(OI)(CI)M' | Out-Null
+        # Runs the remote block here, against a real folder and a simulated share.
+        Mock -ModuleName ServerOps Invoke-Command { & $ScriptBlock }
+        Mock -ModuleName ServerOps Get-SmbShare { [PSCustomObject]@{ Name = 'HR'; Path = $Folder } }
+        Mock -ModuleName ServerOps Get-SmbShareAccess {
+            [PSCustomObject]@{ AccountName = 'Authenticated Users'; AccessControlType = 'Allow'; AccessRight = 'Change' }
+        }
+        $Result = Get-OpsShareAccess -ComputerName SRV01
+        ($Result | Where-Object Layer -eq 'Share').Access | Should -Be 'Change'
+        @($Result | Where-Object Layer -eq 'NTFS').Count | Should -Be 2
+        ($Result | Where-Object Note).Access | Should -Be 'Modify'
+    }
+
     It 'restarts nothing with -WhatIf' {
         Mock -ModuleName ServerOps Restart-Computer { }
         Restart-OpsServer -ComputerName WEB01, WEB02 -WhatIf
