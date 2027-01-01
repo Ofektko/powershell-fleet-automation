@@ -218,6 +218,14 @@ checkpoint as the way back. `WEB02` stays unchanged for comparison.
 
 After the restart the website still opened and `WEB01` was still managed from `MGMT01`.
 
+**The 8 that remain were reviewed, not forced:**
+
+| Settings | Finding | Decision |
+|---|---|---|
+| Account lockout, minimum password length, forced sign-out | The lab domain still had the default policy (no lockout, 7 characters), and domain account rules win over local ones | Fix in the domain policy (next step) |
+| Names of the Administrator and Guest accounts | The baseline asks for other names and leaves the choice to the administrator | Open |
+| Three user rights | Held by `IIS APPPOOL\DefaultAppPool`, the account that runs the website | Keep as a documented exception |
+
 ---
 
 ## Lab environment
