@@ -62,7 +62,7 @@ every server in the OU, and a server that does not answer becomes a warning inst
 | No answer: is it the name, the network or one service? | `Test-OpsPort` | Tested |
 | No internet: is it DNS or the way out? | `Test-OpsInternet` | Tested |
 | Which certificates expire soon? | `Get-OpsCertificateExpiry` | Ran, nothing to report |
-| Where does a user keep getting locked out? | `Get-OpsLockoutSource` | Ran, nothing to report |
+| Where does a user keep getting locked out? | `Get-OpsLockoutSource` | Tested |
 | Restart servers one at a time, and stop if one is unhealthy | `Restart-OpsServer` | Tested |
 
 **Tested** means it returned real data from the lab servers. **Ran, nothing to report** means it finished without an error,
@@ -218,13 +218,31 @@ checkpoint as the way back. `WEB02` stays unchanged for comparison.
 
 After the restart the website still opened and `WEB01` was still managed from `MGMT01`.
 
-**The 8 that remain were reviewed, not forced:**
+**The 8 that remained were reviewed, not forced:**
 
-| Settings | Finding | Decision |
+| Settings | Finding | Result |
 |---|---|---|
-| Account lockout, minimum password length, forced sign-out | The lab domain still had the default policy (no lockout, 7 characters), and domain account rules win over local ones | Fix in the domain policy (next step) |
-| Names of the Administrator and Guest accounts | The baseline asks for other names and leaves the choice to the administrator | Open |
-| Three user rights | Held by `IIS APPPOOL\DefaultAppPool`, the account that runs the website | Keep as a documented exception |
+| Account lockout and minimum password length | The domain still had the default policy (no lockout, 7 characters), and domain account rules win over local ones | Fixed in the domain policy |
+| Forced sign-out when logon hours end | Also set by the domain | Open |
+| Names of the Administrator and Guest accounts | The baseline leaves the choice of names to the administrator | Open |
+| Three user rights | Held by `IIS APPPOOL\DefaultAppPool`, the account that runs the website | Removed by OSConfig, see below |
+
+**Compliance that improved by itself was a warning sign.** The next day the three IIS rights had become compliant although nobody
+had changed them. Comparing the rights with the unchanged `WEB02` showed that they had been removed from the IIS account. OSConfig
+**drift control** was on and enforces the baseline every 4 hours, which is the most likely cause. The website still worked after an
+IIS restart, so the rights stay removed (least privilege). An application that does need such an exception must have it written
+into the baseline, or it disappears again.
+
+## Password policy and account lockout
+
+| Who | Minimum length | Lockout | Where it is set |
+|---|---|---|---|
+| Everyone in the domain | 14 (was 7) | 3 attempts, 15 minutes (was none) | Default Domain Policy |
+| Finance | 16 | 3 attempts, 15 minutes | Fine-Grained Password Policy on `GG_Finance` |
+
+Checked with `Get-ADUserResultantPasswordPolicy`: a Finance user gets the stricter policy, and an HR user gets the domain default.
+Then an account was locked on purpose: `Get-OpsLockoutSource` returned the time and the computer the wrong passwords came from,
+and the account was unlocked.
 
 ---
 
